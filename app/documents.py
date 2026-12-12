@@ -1,6 +1,6 @@
 from pathlib import Path
 from io import BytesIO
-from zipfile import BadZipFile, ZipFile
+from zipfile import ZipFile
 from pypdf import PdfReader
 from docx import Document as DocxDocument
 
@@ -29,7 +29,7 @@ def extract_text(filename: str, content: bytes) -> str:
             text = "\n".join(p.text for p in doc.paragraphs)
             for table in doc.tables:
                 text += "\n" + "\n".join(" | ".join(cell.text for cell in row.cells) for row in table.rows)
-        except (BadZipFile, KeyError, Exception) as exc:
+        except Exception as exc:
             if isinstance(exc, ValueError):
                 raise
             raise ValueError("DOCX could not be parsed safely.") from exc
