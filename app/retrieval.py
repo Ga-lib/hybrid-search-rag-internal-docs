@@ -5,7 +5,7 @@ from threading import RLock
 from typing import Any
 from rank_bm25 import BM25Okapi
 
-_TOKEN_RE = re.compile(r"(?u)\b\w+\b")
+_TOKEN_RE = re.compile(r"(?u)\\b\\w+\\b")
 
 def tokenize(text: str) -> list[str]:
     return _TOKEN_RE.findall(text.lower())
@@ -32,6 +32,7 @@ class BM25Store:
         self.records: dict[str, dict[str, Any]] = {}
         self.index = None
         self._ordered = []
+        self._tokenized = []
         self._load()
 
     def _load(self):
@@ -41,7 +42,8 @@ class BM25Store:
 
     def _rebuild(self):
         self._ordered = list(self.records.values())
-        self.index = BM25Okapi([tokenize(x["text"]) for x in self._ordered]) if self._ordered else None
+        self._tokenized = [tokenize(x["text"]) for x in self._ordered]
+        self.index = BM25Okapi(self._tokenized) if self._ordered else None
 
     def _save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -65,9 +67,14 @@ class BM25Store:
 
     def search(self, query: str, top_k: int):
         with self.lock:
-            if self.index is None:
+            query_tokens = set(tokenize(query))
+            if self.index is None or not query_tokens:
                 return []
-            scores = self.index.get_scores(tokenize(query))
-            indices = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)
+            scores = self.index.get_scores(list(query_tokens))
+            # BM25Okapi can assign zero IDF to terms found in half of a tiny corpus.
+            # Keep lexical-overlap matches even when their valid BM25 score is zero.
+            matches = [i for i, tokens in enumerate(self._tokenized)
+                       if query_tokens.intersection(tokens)]
+            indices = sorted(matches, key=lambda i: scores[i], reverse=True)
             return [{**self._ordered[i], "bm25_score": float(scores[i])}
-                    for i in indices[:top_k] if scores[i] > 0]
+                    for i in indices[:top_k]]
