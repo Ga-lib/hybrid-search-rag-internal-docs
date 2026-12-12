@@ -5,9 +5,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     environment: str = "development"
-    api_key: str = Field(default="change-me", min_length=8)
+    rag_mode: str = "demo"
+    api_key: str = Field(default="local-demo-key", min_length=8)
     allowed_hosts: str = "localhost,127.0.0.1,testserver"
-    cors_origins: str = ""
+    cors_origins: str = "http://localhost:5173,http://localhost:8080"
     max_request_mb: int = 22
     google_api_key: str = ""
     gemini_chat_model: str = "gemini-2.5-flash"
@@ -29,6 +30,7 @@ class Settings(BaseSettings):
     rrf_k: int = 60
     max_upload_mb: int = 20
     bm25_store_path: str = "data/bm25_corpus.json"
+    demo_seed_samples: bool = True
 
     @property
     def host_list(self) -> list[str]:
@@ -37,6 +39,17 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [item.strip() for item in self.cors_origins.split(",") if item.strip()]
+
+    @property
+    def providers_configured(self) -> bool:
+        return all((self.google_api_key, self.pinecone_api_key, self.cohere_api_key))
+
+    @property
+    def effective_rag_mode(self) -> str:
+        mode = self.rag_mode.strip().lower()
+        if mode == "auto":
+            return "live" if self.providers_configured else "demo"
+        return mode
 
 @lru_cache
 def get_settings() -> Settings:
