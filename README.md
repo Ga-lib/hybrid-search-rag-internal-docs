@@ -1,62 +1,82 @@
 # Hybrid Search RAG over Internal Docs
 
-A private-document RAG workspace with a modern React dashboard and a citation-first hybrid retrieval API.
+A document-search workspace with an offline demo mode and an API-key-ready live RAG pipeline.
 
-## Product
-- Dark, responsive SaaS dashboard with overview, document library, chat, security posture, and settings.
-- Upload PDF, DOCX, Markdown, and TXT files; inspect and delete indexed documents.
-- Ask natural-language questions and inspect the supporting source passages.
-- API-key connection is held in browser session storage and cleared on disconnect.
+## Start immediately — no provider keys required
 
-## Architecture
-1. Vite + React dashboard calls the FastAPI service.
-2. Document ingestion extracts text and chunks with LangChain.
-3. Google Gemini embeddings are stored in Pinecone.
-4. BM25 indexes the same chunk corpus.
-5. Dense and sparse results are fused with reciprocal rank fusion.
-6. Cohere reranks candidates.
-7. Gemini drafts cited answer segments; a second pass checks each segment against its cited evidence.
-8. Unsupported segments are omitted.
-
-## Stack
-Python 3.11+, FastAPI, React, Vite, Lucide, LangChain, Google Gemini API, Pinecone, rank_bm25, Cohere Rerank.
-
-## Run backend
-1. Copy .env.example to .env and set a strong API_KEY.
-2. Set Google, Pinecone, and Cohere credentials.
-3. Create a Pinecone serverless index with dimension 3072 and cosine metric, or enable PINECONE_CREATE_INDEX.
-4. Install and run:
+Default mode is `RAG_MODE=demo`. It runs locally with persistent BM25, local TF-IDF vector retrieval, reciprocal-rank fusion, local reranking, and extractive answers with exact source citations. It seeds three clearly fictional sample policies on first run. Upload PDF, DOCX, Markdown, and TXT documents.
 
 ~~~bash
+cp .env.example .env
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 ~~~
 
-API docs are enabled only in development at http://localhost:8000/docs.
+Open http://localhost:8000/docs for development API docs. Start the dashboard separately:
 
-## Run dashboard
 ~~~bash
 cd frontend
 npm install
-# optional: set VITE_API_BASE_URL in frontend/.env.local
 npm run dev
 ~~~
 
-Open http://localhost:5173. The dashboard requests your API key and sends it only to the configured API origin using the X-API-Key header. It stores the key in sessionStorage for the current tab.
+Open http://localhost:5173. Local demo uses the development-only key `local-demo-key`, prefilled by the dashboard. Change it before any shared environment. Corpus persists at `data/bm25_corpus.json`.
 
-## Production configuration
-Set ENVIRONMENT=production, a strong random API_KEY, ALLOWED_HOSTS to the backend hostnames, and CORS_ORIGINS to exact frontend origins. Configure HTTPS at the hosting edge. Keep .env out of Git. Configure a request-body limit and rate limiting at the reverse proxy/API gateway as well as the app. The in-process rate limiter is not shared across multiple replicas.
+## Docker Compose
 
-## Security scope and limitations
-This starter currently supports one trusted workspace protected by a shared API key. It is **not multi-tenant** and does not provide per-user document ACLs. Do not expose it to untrusted users or upload regulated/confidential documents until the checklist in SECURITY.md is completed. Review provider retention and training terms before sending internal content to third-party model APIs.
+~~~bash
+cp .env.example .env
+docker compose up --build
+~~~
 
-Citations and LLM-based evidence checks are safeguards, not formal proof. Test against adversarial and representative documents before relying on outputs for consequential decisions.
+Open http://localhost:8080. API: http://localhost:8000. The named Docker volume persists the BM25 corpus.
+
+## Enable the real provider pipeline later
+
+Add credentials in your private environment (never commit them):
+- `GOOGLE_API_KEY` — Gemini chat generation and embeddings.
+- `PINECONE_API_KEY` — Pinecone vector index.
+- `COHERE_API_KEY` — Cohere Rerank.
+
+Then set `RAG_MODE=live` (`auto` uses live only when all three keys are present). The live pipeline uses LangChain chunking, Gemini embeddings, Pinecone vector search, BM25, reciprocal-rank fusion, Cohere reranking, structured Gemini answer segments, citation validation, and a separate evidence-support check.
+
+Create a Pinecone cosine index with dimension 3072, or set `PINECONE_CREATE_INDEX=true`. Re-embed the corpus if you change embedding model or dimension.
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | Health and active mode |
+| GET | `/auth/check` | Verify API key |
+| POST | `/documents` | Upload and index |
+| GET | `/documents` | List documents |
+| DELETE | `/documents/{source_id}` | Delete a document |
+| POST | `/query` | Hybrid search and cited answer |
+
+Protected endpoints require `X-API-Key`. The default demo key is local-development only; production rejects it.
+
+## Architecture
+
+- Frontend: React, Vite, Lucide, responsive dashboard.
+- API: FastAPI, Pydantic, SlowAPI, secure headers, host and CORS allowlists.
+- Ingestion: PDF/DOCX/Markdown/TXT extraction and LangChain recursive chunking.
+- Demo: local TF-IDF + BM25 + RRF + deterministic extractive citations.
+- Live: Gemini embeddings and generation + Pinecone + BM25 + RRF + Cohere Rerank.
+- Evidence: source IDs are validated; live claims receive a separate model support check.
+
+## Security boundary
+
+This is a single-workspace prototype, not a multi-tenant production document platform. Do not upload confidential material until identity, tenant/document ACLs, private object storage, malware scanning, shared rate limits, audit logs, backup/restore, and adversarial RAG security tests are implemented. The LLM verifier is a safeguard, not proof of factual correctness.
+
+For production set `ENVIRONMENT=production`, a unique high-entropy `API_KEY`, exact `ALLOWED_HOSTS`, exact `CORS_ORIGINS`, HTTPS, and `RAG_MODE=live`. Keep secrets in the host's secret manager. Never place provider keys in frontend variables.
 
 ## Tests
 ~~~bash
 pip install -r requirements-dev.txt
 pytest -q
 ~~~
-GitHub Actions runs backend tests and a production frontend build on pushes to the feature branch and main.
 
-MIT License.
+GitHub Actions tests backend and builds frontend on pushes and pull requests.

@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, feat/dashboard-security]
+    branches: [main, feat/dashboard-security, feat/offline-demo-and-deploy-ready]
   pull_request:
     branches: [main]
 jobs:
