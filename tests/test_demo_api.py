@@ -13,6 +13,9 @@ def test_demo_api_is_usable_without_provider_credentials():
     assert health.json()["mode"] == "demo"
     assert health.json()["providers_configured"] is False
 
+    auth = client.get("/auth/check", headers=HEADERS)
+    assert auth.status_code == 200
+
     docs = client.get("/documents", headers=HEADERS)
     assert docs.status_code == 200
     assert len(docs.json()["documents"]) >= 3
