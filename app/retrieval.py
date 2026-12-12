@@ -5,7 +5,7 @@ from threading import RLock
 from typing import Any
 from rank_bm25 import BM25Okapi
 
-_TOKEN_RE = re.compile(r"(?u)\\b\\w+\\b")
+_TOKEN_RE = re.compile(r"(?u)\b\w+\b")
 
 def tokenize(text: str) -> list[str]:
     return _TOKEN_RE.findall(text.lower())
