@@ -4,7 +4,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    environment: str = "development"
     api_key: str = Field(default="change-me", min_length=8)
+    allowed_hosts: str = "localhost,127.0.0.1,testserver"
+    cors_origins: str = ""
+    max_request_mb: int = 22
     google_api_key: str = ""
     gemini_chat_model: str = "gemini-2.5-flash"
     gemini_embedding_model: str = "gemini-embedding-001"
@@ -25,6 +29,14 @@ class Settings(BaseSettings):
     rrf_k: int = 60
     max_upload_mb: int = 20
     bm25_store_path: str = "data/bm25_corpus.json"
+
+    @property
+    def host_list(self) -> list[str]:
+        return [item.strip() for item in self.allowed_hosts.split(",") if item.strip()]
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [item.strip() for item in self.cors_origins.split(",") if item.strip()]
 
 @lru_cache
 def get_settings() -> Settings:
