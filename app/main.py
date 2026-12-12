@@ -77,7 +77,7 @@ async def upload_document(request:Request,file:UploadFile=File(...)):
  content=await file.read(settings.max_upload_mb*1024*1024+1)
  if len(content)>settings.max_upload_mb*1024*1024:raise HTTPException(status_code=413,detail="File exceeds the configured upload limit.")
  try:
-  filename=Path((file.filename or "document.txt").replace("\\\\","/")).name
+  filename=Path((file.filename or "document.txt").replace("\\","/")).name
   return get_service().ingest(filename,extract_text(filename,content))
  except ValueError as exc:raise HTTPException(status_code=400,detail=str(exc)) from exc
  except RuntimeError as exc:raise HTTPException(status_code=503,detail=str(exc)) from exc
