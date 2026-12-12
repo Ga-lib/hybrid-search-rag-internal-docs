@@ -4,7 +4,7 @@ A document-search workspace with an offline demo mode and an API-key-ready live 
 
 ## Start immediately — no provider keys required
 
-Default mode is `RAG_MODE=demo`. It runs locally with persistent BM25, local TF-IDF vector retrieval, reciprocal-rank fusion, local reranking, and extractive answers with exact source citations. It seeds three clearly fictional sample policies on first run. Upload PDF, DOCX, Markdown, and TXT documents.
+Default mode is `RAG_MODE=demo`. It runs locally with persistent BM25, local TF-IDF vector retrieval, reciprocal-rank fusion, local reranking, and extractive answers with exact source citations. It seeds three clearly fictional sample policies on first run. Upload PDF, DOCX, Markdown, and TXT documents. The local TF-IDF fallback is lexical vector search, not a neural semantic embedding model; the real semantic embedding pipeline activates in live mode.
 
 ~~~bash
 cp .env.example .env
@@ -41,7 +41,7 @@ Add credentials in your private environment (never commit them):
 - `PINECONE_API_KEY` — Pinecone vector index.
 - `COHERE_API_KEY` — Cohere Rerank.
 
-Then set `RAG_MODE=live` (`auto` uses live only when all three keys are present). The live pipeline uses LangChain chunking, Gemini embeddings, Pinecone vector search, BM25, reciprocal-rank fusion, Cohere reranking, structured Gemini answer segments, citation validation, and a separate evidence-support check.
+Then set `RAG_MODE=live` (`auto` uses live only when all three keys are present). For a live frontend build, set `VITE_DEMO_MODE=false` so the dashboard asks for your configured workspace API key instead of preloading the local demo key. The live pipeline uses LangChain chunking, Gemini embeddings, Pinecone vector search, BM25, reciprocal-rank fusion, Cohere reranking, structured Gemini answer segments, citation validation, and a separate evidence-support check.
 
 Create a Pinecone cosine index with dimension 3072, or set `PINECONE_CREATE_INDEX=true`. Re-embed the corpus if you change embedding model or dimension.
 
