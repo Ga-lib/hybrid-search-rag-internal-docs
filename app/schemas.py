@@ -1,6 +1,7 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 class QueryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     question: str = Field(min_length=3, max_length=2000)
     top_k: int = Field(default=5, ge=1, le=10)
 
