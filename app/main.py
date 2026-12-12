@@ -72,6 +72,10 @@ async def request_size_and_security_headers(request: Request, call_next):
     response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
     return response
 
+@app.get("/auth/check", dependencies=[Depends(require_api_key)])
+def auth_check():
+    return {"authenticated": True}
+
 @app.get("/health")
 def health():
     configured = all([settings.google_api_key, settings.pinecone_api_key, settings.cohere_api_key])
