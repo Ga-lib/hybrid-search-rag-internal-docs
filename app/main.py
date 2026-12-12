@@ -15,16 +15,28 @@ from app.config import get_settings
 from app.documents import extract_text
 from app.schemas import QueryRequest, QueryResponse
 from app.service import RAGService
+from app.demo_service import DemoRAGService
 
 @lru_cache
-def get_service() -> RAGService:
-    return RAGService(get_settings())
+def get_service():
+    settings = get_settings()
+    mode = settings.effective_rag_mode
+    if mode == "demo":
+        return DemoRAGService(settings)
+    if mode == "live":
+        if not settings.providers_configured:
+            raise RuntimeError(
+                "Live mode requires GOOGLE_API_KEY, PINECONE_API_KEY, and COHERE_API_KEY. "
+                "Set RAG_MODE=demo to use the offline workspace until credentials are ready."
+            )
+        return RAGService(settings)
+    raise RuntimeError("RAG_MODE must be demo, live, or auto.")
 
 def require_api_key(x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None):
     settings = get_settings()
     expected = settings.api_key
-    if settings.environment.lower() == "production" and expected == "change-me":
-        raise HTTPException(status_code=503, detail="API authentication is not configured.")
+    if settings.environment.lower() == "production" and expected == "local-demo-key":
+        raise HTTPException(status_code=503, detail="Set a unique API_KEY before production.")
     if not x_api_key or not hmac.compare_digest(x_api_key, expected):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid API key.")
 
@@ -34,8 +46,8 @@ limiter = Limiter(key_func=get_remote_address, default_limits=["120/minute"])
 
 app = FastAPI(
     title="Hybrid Search RAG over Internal Docs",
-    description="Hybrid retrieval with RRF, Cohere reranking, citations, and evidence verification.",
-    version="0.2.0",
+    description="Hybrid retrieval with local demo mode or Gemini, Pinecone, Cohere, RRF, and cited evidence.",
+    version="0.3.0",
     docs_url=None if production else "/docs",
     redoc_url=None if production else "/redoc",
     openapi_url=None if production else "/openapi.json",
@@ -79,8 +91,18 @@ def auth_check():
 
 @app.get("/health")
 def health():
-    configured = all([settings.google_api_key, settings.pinecone_api_key, settings.cohere_api_key])
-    return {"status": "ok", "service": "hybrid-search-rag", "providers_configured": configured}
+    mode = settings.effective_rag_mode
+    return {
+        "status": "ok",
+        "service": "hybrid-search-rag",
+        "mode": mode,
+        "providers_configured": settings.providers_configured,
+        "auth_required": True,
+        "message": (
+            "Offline demo mode is ready; provider keys are optional until you switch to live mode."
+            if mode == "demo" else "Live provider mode selected."
+        ),
+    }
 
 @app.post("/documents", dependencies=[Depends(require_api_key)])
 @limiter.limit("5/minute")
@@ -89,7 +111,7 @@ async def upload_document(request: Request, file: UploadFile = File(...)):
     if len(content) > settings.max_upload_mb * 1024 * 1024:
         raise HTTPException(status_code=413, detail="File exceeds the configured upload limit.")
     try:
-        filename = Path(file.filename or "document.txt").name
+        filename = Path((file.filename or "document.txt").replace("\\\\", "/")).name
         text = extract_text(filename, content)
         return get_service().ingest(filename, text)
     except ValueError as exc:
@@ -123,5 +145,4 @@ def query_documents(request: Request, payload: QueryRequest):
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
-        # Never return provider exception text, prompts, document fragments, or credentials.
         raise HTTPException(status_code=502, detail=f"RAG provider request failed: {type(exc).__name__}") from exc
