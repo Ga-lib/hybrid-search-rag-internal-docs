@@ -61,7 +61,7 @@ function App() {
     const candidate=keyInput.trim();
     if(!candidate) return;
     try {
-      const r=await fetch(API+"/documents",{headers:{"X-API-Key":candidate}});
+      const r=await fetch(API+"/auth/check",{headers:{"X-API-Key":candidate}});
       if(r.status===401 || r.status===503) throw new Error("That API key was rejected. Check your backend configuration.");
       if(!r.ok) throw new Error("Could not connect to the API.");
       sessionStorage.setItem("rag_api_key",candidate); setApiKey(candidate); setKeyInput(""); setNotice("");
