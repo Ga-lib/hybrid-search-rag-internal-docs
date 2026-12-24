@@ -9,7 +9,7 @@ Default mode is `RAG_MODE=demo`. It runs locally with persistent BM25, local TF-
 ~~~bash
 cp .env.example .env
 python -m venv .venv
-# Windows: .venv\\Scripts\\activate
+# Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload

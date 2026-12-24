@@ -69,8 +69,8 @@ class DemoRAGService:
     def _extractive_segments(question: str, selected: list[dict[str, Any]]) -> list[dict[str, Any]]:
         terms = set(tokenize(question)); candidates = []
         for index, item in enumerate(selected, start=1):
-            for sentence in re.split(r"(?<=[.!?])\\s+|\\n+", item["text"]):
-                sentence = sentence.strip(" \\t\\r\\n-•")
+            for sentence in re.split(r"(?<=[.!?])\s+|\n+", item["text"]):
+                sentence = sentence.strip(" \t\r\n-•")
                 overlap = len(terms.intersection(tokenize(sentence)))
                 if len(sentence) >= 24 and overlap:
                     candidates.append((overlap / max(1, len(terms)), sentence, f"S{index}"))

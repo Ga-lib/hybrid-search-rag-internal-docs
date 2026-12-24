@@ -37,3 +37,16 @@ def test_demo_mode_returns_safe_no_match_answer(tmp_path):
     assert result["sources"] == []
     assert result["segments"] == []
     assert result["verified"] is True
+
+
+def test_answer_segments_are_whole_single_sentences():
+    text = (
+        "Annual leave needs manager consent.\n"
+        "- The travel budget resets every quarter for each department\n"
+        "Travel must be booked through the portal. Receipts are due within thirty days."
+    )
+    segments = DemoRAGService._extractive_segments("When does the travel budget reset?", [{"text": text}])
+    assert [s["text"] for s in segments] == [
+        "The travel budget resets every quarter for each department",
+        "Travel must be booked through the portal.",
+    ]
